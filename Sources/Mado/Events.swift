@@ -2,6 +2,7 @@
 import Foundation
 #endif
 
+/// Determines when the loop should dispatch its next batch of events.
 public enum ControlFlow: Equatable, Sendable {
     case poll
     case wait
@@ -183,6 +184,7 @@ public enum DeviceEvent: Equatable, Sendable {
     case key(scanCode: UInt32, virtualKey: UInt32, state: ElementState)
 }
 
+/// An event routed to a specific window or rendering surface.
 public enum WindowEvent: Equatable, Sendable {
     case surfaceResized(PhysicalSize)
     case moved(PhysicalPosition)
@@ -230,10 +232,13 @@ public enum WindowEvent: Equatable, Sendable {
     case pen(PenEvent)
 }
 
+/// Receives event-loop, surface-lifecycle, window, and input callbacks.
 @MainActor
 public protocol ApplicationHandler {
     func newEvents(_ eventLoop: ActiveEventLoop, cause: StartCause)
+    /// Create windows or acquire the available host surface in this callback.
     func canCreateSurfaces(_ eventLoop: ActiveEventLoop)
+    /// Release resources tied to a host surface that is becoming unavailable.
     func destroySurfaces(_ eventLoop: ActiveEventLoop)
     func resumed(_ eventLoop: ActiveEventLoop)
     func suspended(_ eventLoop: ActiveEventLoop)

@@ -42,6 +42,7 @@ public enum LinuxBackend: Sendable {
 
 let clipboardByteLimit = 64 * 1024 * 1024
 
+/// Wakes an event loop from another thread.
 public struct EventLoopProxy: Sendable {
     private let signal: @Sendable () -> Void
 
@@ -84,6 +85,7 @@ protocol HostedNativeEventLoop: NativeEventLoop {
 
 extension HostedNativeEventLoop { var defersSurfaceCreation: Bool { false } }
 
+/// The application-facing controls for an active event-loop session.
 @MainActor
 public final class ActiveEventLoop {
     private enum PendingEvent {
@@ -106,6 +108,7 @@ public final class ActiveEventLoop {
         self.controlFlow = controlFlow
     }
 
+    /// Creates a window or claims the surface made available by the application host.
     public func createWindow(_ attributes: WindowAttributes = WindowAttributes()) throws -> Window {
         guard isActive && !isExiting else { throw MadoError.eventLoopInactive }
         let id = WindowID()
@@ -131,6 +134,7 @@ public final class ActiveEventLoop {
     }
 
     public func createProxy() -> EventLoopProxy { native.proxy }
+    /// Requests the end of the current session.
     public func exit() { isExiting = true }
 
     public func listenToDevices(_ policy: DeviceEventPolicy) throws {
@@ -318,6 +322,7 @@ public final class ActiveEventLoop {
     }
 }
 
+/// The main-actor loop that dispatches native events to an application handler.
 @MainActor
 public final class EventLoop {
     private static var isRunning = false

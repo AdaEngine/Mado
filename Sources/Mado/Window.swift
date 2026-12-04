@@ -1,5 +1,6 @@
 import Foundation
 
+/// Identifies a window in application callbacks.
 public struct WindowID: Equatable, Hashable, Sendable {
     private let value: UUID
 
@@ -32,6 +33,7 @@ public struct WindowImage: Equatable, Sendable {
     }
 }
 
+/// A borrowed platform handle for connecting a renderer to a live surface.
 public enum NativeWindowHandle {
     case win32(UnsafeMutableRawPointer)
     case x11(display: OpaquePointer, window: UInt)
@@ -40,6 +42,7 @@ public enum NativeWindowHandle {
     case android(UnsafeMutableRawPointer)
 }
 
+/// Initial settings for a window or host-managed surface.
 public struct WindowAttributes: Equatable, Sendable {
     public var title: String
     public var surfaceSize: SurfaceSize
@@ -122,6 +125,7 @@ extension NativeWindow {
     }
 }
 
+/// A surface for receiving input and presenting frames on the main event loop.
 @MainActor
 public final class Window {
     public nonisolated let id: WindowID
@@ -133,9 +137,12 @@ public final class Window {
     }
 
     /// A borrowed platform handle. Its lifetime ends when the window is destroyed.
+    /// The current native handle. The window or host owns the underlying resource.
     public var nativeHandle: NativeWindowHandle? { native.nativeHandle }
+    /// The drawable size, in physical pixels.
     public var surfaceSize: PhysicalSize { native.surfaceSize }
     public var outerPosition: PhysicalPosition { native.outerPosition }
+    /// The number of physical pixels per logical unit.
     public var scaleFactor: Double { native.scaleFactor }
     public var isVisible: Bool { native.isVisible }
     public var isMaximized: Bool { native.isMaximized }
@@ -164,6 +171,7 @@ public final class Window {
     }
     public func setOuterPosition(_ position: PhysicalPosition) { native.setOuterPosition(position) }
     public func requestSurfaceSize(_ size: SurfaceSize) { native.requestSurfaceSize(size) }
+    /// Schedules a redraw event. Pending requests for the window can be combined.
     public func requestRedraw() { native.requestRedraw() }
     /// Sends a close request to the application's event handler.
     public func requestClose() { native.requestClose() }
