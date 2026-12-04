@@ -1,0 +1,4 @@
+module CWeb [system] {
+    header "shim.h"
+    export *
+}

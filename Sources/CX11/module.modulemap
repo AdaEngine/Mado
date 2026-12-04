@@ -1,0 +1,12 @@
+module CX11 [system] {
+    header "shim.h"
+    link "X11"
+    link "X11-xcb"
+    link "Xrandr"
+    link "xcb"
+    link "xcb-randr"
+    link "Xi"
+    link "Xext"
+    link "Xcursor"
+    export *
+}

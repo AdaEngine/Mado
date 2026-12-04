@@ -1,0 +1,6 @@
+module CAndroidDemo [system] {
+    header "demo.h"
+    link "android"
+    link "log"
+    export *
+}

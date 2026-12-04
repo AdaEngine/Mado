@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.mado.demo">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35" />
+    <application android:extractNativeLibs="true"
+        android:label="Mado Android Demo" android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name="org.mado.android.MadoActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|density">
+            <meta-data android:name="android.app.lib_name" android:value="MadoAndroidDemo" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

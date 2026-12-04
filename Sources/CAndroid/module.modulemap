@@ -1,0 +1,6 @@
+module CAndroid [system] {
+    header "shim.h"
+    link "android"
+    link "log"
+    export *
+}

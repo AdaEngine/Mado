@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mado · WebAssembly</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 900px; margin: 32px auto; padding: 0 16px; color: #233344; }
+    #windows { position: relative; overflow: auto; margin: 16px 0; }
+    canvas { background: #e9f2f7; }
+    #events { min-height: 3em; white-space: pre-wrap; }
+  </style>
+  <script type="importmap">{"imports":{"@bjorn3/browser_wasi_shim":"./node_modules/@bjorn3/browser_wasi_shim/dist/index.js"}}</script>
+</head>
+<body>
+  <h1>Mado в браузере</h1>
+  <p id="status" role="status">Загружаем демо…</p>
+  <p id="start-help" hidden>
+    <a href="http://127.0.0.1:8080/">Открыть демо</a>.
+    Если сервер выключен, запустите <code>py -3 Web/serve.py</code> из папки <code>mado</code>.
+  </p>
+  <p id="instructions" hidden>Нажмите на холст, чтобы напечатать текст, или перетащите на него файл. F2 включает и выключает IME.</p>
+  <button id="close" hidden>Закрыть окно</button>
+  <div id="windows"></div>
+  <pre id="events" role="log" aria-label="События Mado"></pre>
+  <script>
+    const status = document.querySelector("#status");
+    const help = document.querySelector("#start-help");
+    const instructions = document.querySelector("#instructions");
+    const windows = document.querySelector("#windows");
+    const events = document.querySelector("#events");
+    const close = document.querySelector("#close");
+    const log = line => { events.textContent = `${events.textContent}${line}\n`.split("\n").slice(-16).join("\n"); };
+
+    async function runDemo() {
+      try {
+        const { startMado } = await import("./host.js");
+        const mado = await startMado({ wasm: "./MadoDemo.wasm", mount: windows, stdout: log, stderr: log });
+        const canvas = windows.querySelector("canvas[data-mado-window]");
+        if (!canvas) throw new Error("Холст Mado не появился.");
+        status.hidden = true;
+        instructions.hidden = false;
+        close.hidden = false;
+        close.addEventListener("click", () => {
+          mado.requestClose(Number(canvas.dataset.madoWindow));
+          close.hidden = true;
+          instructions.hidden = true;
+          status.textContent = "Окно закрыто. Обновите страницу, чтобы открыть его снова.";
+          status.hidden = false;
+        }, { once: true });
+      } catch (error) {
+        status.textContent = "Не удалось запустить демо.";
+        log(String(error));
+      }
+    }
+
+    if (location.protocol === "file:") {
+      status.textContent = "Файл открыт напрямую. Для холста Mado нужен локальный сервер.";
+      help.hidden = false;
+    } else {
+      runDemo();
+    }
+  </script>
+</body>
+</html>
