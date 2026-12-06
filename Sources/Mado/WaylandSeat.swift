@@ -287,7 +287,11 @@ final class WaylandSeat {
         window.emit(.keyboardInput(linuxKeyEvent(symbol: symbol, base: base, scanCode: key, evdev: key,
                                                 pressed: pressed, repeated: repeatKey, modifiers: modifiers,
                                                 modifierKeys: modifierKeys, text: text, allText: allText)))
-        if let text { window.emit(.textInput(text)) }
+        if pressed && allText == "\u{8}" && evdevKeyCode(key) == "Backspace" {
+            window.emit(.textInput("\u{8}"))
+        } else if let text {
+            window.emit(.textInput(text))
+        }
     }
 
     private func keyText(code: UInt32, symbol: UInt32, useCompose: Bool) -> String? {

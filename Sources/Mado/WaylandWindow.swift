@@ -535,6 +535,8 @@ final class WaylandWindow: LinuxWindowControls {
         if redrawPending { redrawPending = false; requestRedraw() }
     }
 
+    func cancelPresentNotify() { frameReady() }
+
     func startWindowDrag(_ direction: ResizeDirection?) throws {
         guard isAlive, let toplevel, let seat = owner.seat, let serial = seat.actionSerial(for: surface) else {
             throw MadoError.operationUnavailable("Wayland window move/resize requires a pressed pointer or finger")

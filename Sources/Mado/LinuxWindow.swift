@@ -99,6 +99,7 @@ protocol LinuxWindowControls: AnyObject {
     func requestActivationToken(_ deliver: @escaping (String?) -> Void) throws
     func activate(with token: String?) throws
     func prePresentNotify()
+    func cancelPresentNotify()
     func setTitle(_ title: String)
     func setVisible(_ visible: Bool)
     func setResizable(_ resizable: Bool)
@@ -126,6 +127,7 @@ extension LinuxWindowControls {
         throw MadoError.operationUnavailable("Desktop activation token")
     }
     func prePresentNotify() {}
+    func cancelPresentNotify() {}
 
     func x11VideoModes(on monitor: Monitor? = nil) -> [X11VideoMode] {
         (self as? X11Window)?.videoModes(on: monitor) ?? []

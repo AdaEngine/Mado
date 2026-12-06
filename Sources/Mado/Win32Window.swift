@@ -311,6 +311,8 @@ final class Win32Window {
 
     func handleMessage(_ window: HWND, _ message: UINT, _ wParam: WPARAM, _ lParam: LPARAM) -> LRESULT? {
         switch message {
+        case UINT(WM_MOUSEACTIVATE) where !attributes.windows.activate && !attributes.windows.isChild:
+            return LRESULT(MA_NOACTIVATE)
         case UINT(WM_CLOSE):
             events(.closeRequested)
             return 0
@@ -438,8 +440,11 @@ final class Win32Window {
         case UINT(WM_MOUSELEAVE):
             pointerInside = false
             events(.pointerLeft)
-        case UINT(WM_CAPTURECHANGED):
-            pressedButtons.removeAll()
+        case UINT(WM_CAPTURECHANGED), UINT(WM_CANCELMODE):
+            if !pressedButtons.isEmpty {
+                pressedButtons.removeAll()
+                events(.pointerCaptureLost)
+            }
         case UINT(WM_LBUTTONDOWN), UINT(WM_LBUTTONUP), UINT(WM_RBUTTONDOWN), UINT(WM_RBUTTONUP),
              UINT(WM_MBUTTONDOWN), UINT(WM_MBUTTONUP), UINT(WM_XBUTTONDOWN), UINT(WM_XBUTTONUP):
             if isCompatibilityTouchMouse { return 0 }
@@ -613,6 +618,9 @@ final class Win32Window {
 
     private func insertText(_ unit: UInt16) {
         switch unit {
+        case 0x08:
+            highSurrogate = nil
+            events(.textInput("\u{8}"))
         case 0xD800...0xDBFF:
             highSurrogate = unit
         case 0xDC00...0xDFFF:
@@ -827,6 +835,7 @@ extension Win32Window {
             style |= DWORD(WS_EX_APPWINDOW)
         }
         if attributes.windows.skipTaskbar { style |= DWORD(WS_EX_TOOLWINDOW) }
+        if !attributes.windows.activate && !attributes.windows.isChild { style |= DWORD(WS_EX_NOACTIVATE) }
         if attributes.windows.acceptFileDrops && dropTarget == nil { style |= DWORD(WS_EX_ACCEPTFILES) }
         if attributes.windows.noRedirectionBitmap { style |= DWORD(WS_EX_NOREDIRECTIONBITMAP) }
         if !cursorHitTest { style |= DWORD(WS_EX_TRANSPARENT | WS_EX_LAYERED) }

@@ -1,5 +1,5 @@
 #if os(Android)
-import CAndroid
+import CMadoAndroid
 
 private final class AndroidWakeSignal: Sendable {
     let fd: Int32
@@ -20,6 +20,41 @@ public enum AndroidActivityHost {
         let host = try AndroidEventLoop(activity: activity)
         try EventLoop(native: host).runApp(application)
     }
+
+    /// Starts Mado on a NativeActivity whose platform callbacks belong to an existing host.
+    /// The caller forwards the activity, input-queue and surface changes through the returned session.
+    public static func attach(_ application: any ApplicationHandler, activity: UnsafeMutableRawPointer) throws -> AndroidActivitySession {
+        let activity = activity.assumingMemoryBound(to: ANativeActivity.self)
+        let host = try AndroidEventLoop(activity: activity, managesActivity: false)
+        try EventLoop(native: host).runApp(application)
+        return AndroidActivitySession(host)
+    }
+}
+
+/// Binds Mado's event delivery to an existing NativeActivity host on its UI looper.
+@MainActor
+public final class AndroidActivitySession {
+    private let host: AndroidEventLoop
+
+    fileprivate init(_ host: AndroidEventLoop) { self.host = host }
+
+    public func setResumed(_ resumed: Bool) { host.changeActivity(resumed) }
+    public func setFocused(_ focused: Bool) { host.setFocus(focused) }
+    public func surfaceGeometryChanged() { host.geometryChanged() }
+    public func requestRedraw() { host.redrawImmediately() }
+
+    /// Borrows the native window until the next surface change or shutdown.
+    public func setSurface(_ address: UnsafeMutableRawPointer?) {
+        host.setSurface(address.map { UInt(bitPattern: $0) } ?? 0)
+    }
+
+    /// Attaches input to Mado. The activity owner forwards a nil queue before Android destroys it.
+    public func setInputQueue(_ address: UnsafeMutableRawPointer?) {
+        host.changeInputQueue(address.map { UInt(bitPattern: $0) } ?? 0)
+    }
+
+    /// Retires the session before the activity and looper resources are discarded.
+    public func finish() { host.destroyActivity() }
 }
 
 @MainActor
@@ -28,6 +63,7 @@ final class AndroidEventLoop: HostedNativeEventLoop {
     private let looper: OpaquePointer
     private let wakeSignal: AndroidWakeSignal
     private let timer: Int32
+    private let managesActivity: Bool
     private var session: EventLoopSession?
     private var inputQueue: OpaquePointer?
     private var isDestroying = false
@@ -37,10 +73,11 @@ final class AndroidEventLoop: HostedNativeEventLoop {
     private(set) var hasIMEBridge = false
     private var hasFileDropBridge = false
 
-    init(activity: UnsafeMutablePointer<ANativeActivity>) throws {
+    init(activity: UnsafeMutablePointer<ANativeActivity>, managesActivity: Bool = true) throws {
         guard let looper = ALooper_forThread() else { throw MadoError.operationUnavailable("Android UI looper") }
         self.activity = activity
         self.looper = looper
+        self.managesActivity = managesActivity
         wakeSignal = try AndroidWakeSignal()
         timer = mado_android_timer()
         guard timer >= 0 else { throw MadoError.systemCall("timerfd_create", code: 0) }
@@ -66,6 +103,7 @@ final class AndroidEventLoop: HostedNativeEventLoop {
             ALooper_removeFd(looper, timer)
             throw MadoError.operationUnavailable("Android wake registration")
         }
+        guard managesActivity else { return }
         activity.pointee.instance = Unmanaged.passRetained(self).toOpaque()
         let host = Int64(truncatingIfNeeded: UInt(bitPattern: context))
         hasIMEBridge = mado_android_ime_bind(activity, host, madoAndroidIMEEvent) == 0
@@ -108,7 +146,7 @@ final class AndroidEventLoop: HostedNativeEventLoop {
         ALooper_removeFd(looper, timer)
         ALooper_removeFd(looper, wakeSignal.fd)
         session = nil
-        if !isDestroying { ANativeActivity_finish(activity) }
+        if managesActivity && !isDestroying { ANativeActivity_finish(activity) }
     }
 
     func attach(_ session: EventLoopSession) { self.session = session }
@@ -195,11 +233,12 @@ final class AndroidEventLoop: HostedNativeEventLoop {
 
     func setSurface(_ address: UInt) {
         guard session != nil else { return }
+        let next = OpaquePointer(bitPattern: address)
+        if let surface, surface != next { session?.surfaceAvailabilityChanged(false) }
         if address == 0 {
-            session?.surfaceAvailabilityChanged(false)
             surface = nil
         } else {
-            surface = OpaquePointer(bitPattern: address)
+            surface = next
             session?.surfaceAvailabilityChanged(true)
             geometryChanged()
         }
@@ -215,12 +254,15 @@ final class AndroidEventLoop: HostedNativeEventLoop {
     }
 
     func destroyActivity() {
+        guard !isDestroying else { return }
         isDestroying = true
         if surface != nil { setSurface(0) }
         session?.finish()
-        let context = activity.pointee.instance
-        activity.pointee.instance = nil
-        if let context { Unmanaged<AndroidEventLoop>.fromOpaque(context).release() }
+        if managesActivity {
+            let context = activity.pointee.instance
+            activity.pointee.instance = nil
+            if let context { Unmanaged<AndroidEventLoop>.fromOpaque(context).release() }
+        }
     }
 
     func changeInputQueue(_ address: UInt) {

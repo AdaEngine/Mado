@@ -47,6 +47,8 @@ public struct WindowsWindowOptions: Equatable, Sendable {
     public var noRedirectionBitmap = false
     public var clipChildren = true
     public var transparent = false
+    /// Controls activation on mouse clicks and on ordinary shows of top-level windows.
+    /// Explicit focus, maximize, and restore requests can activate the window.
     public var activate = true
     public var icon: WindowImage?
     public var taskbarIcon: WindowImage?

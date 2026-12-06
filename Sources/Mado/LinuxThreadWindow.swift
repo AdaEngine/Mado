@@ -72,6 +72,9 @@ public final class LinuxThreadWindow {
         try native.setIMESurroundingText(IMESurroundingText(text, selection: selection))
     }
     public func prePresentNotify() { native.prePresentNotify() }
+
+    /// Releases an armed frame callback when the renderer could not commit a buffer.
+    public func cancelPresentNotify() { native.cancelPresentNotify() }
     public func requestRedraw() { native.requestRedraw() }
     public func requestClose() { native.requestClose() }
     public func destroy() { native.destroy() }
