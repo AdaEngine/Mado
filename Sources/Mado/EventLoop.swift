@@ -125,6 +125,16 @@ public final class ActiveEventLoop {
         } else {
             nativeWindow = try native.createWindow(attributes, events: receive)
         }
+        #elseif os(macOS)
+        if let role = attributes.appKit.role {
+            guard let backend = native as? AppKitEventLoop,
+                  let parent = windows[role.parent]?.native as? AppKitWindow, parent.alive else {
+                throw MadoError.operationUnavailable("An AppKit child requires a live parent in this event loop")
+            }
+            nativeWindow = try backend.makeChildWindow(attributes, role: role, parent: parent, events: receive)
+        } else {
+            nativeWindow = try native.createWindow(attributes, events: receive)
+        }
         #else
         nativeWindow = try native.createWindow(attributes, events: receive)
         #endif
@@ -255,6 +265,39 @@ public final class ActiveEventLoop {
     }
     #endif
 
+    #if os(macOS)
+    /// Writes multiple pasteboard items with one or more representations per item.
+    public func setAppKitClipboardItems(_ items: [AppKitDragItem]) throws {
+        try activeAppKitBackend().setClipboardItems(items)
+    }
+
+    public func appKitClipboardFormats() throws -> [String] {
+        try activeAppKitBackend().clipboardFormats()
+    }
+
+    /// Reads only the requested pasteboard formats. The system may prompt for access.
+    public func readAppKitClipboardItems(formats: [String]) throws -> [AppKitDragItem] {
+        try activeAppKitBackend().readClipboardItems(formats: formats)
+    }
+
+    public func setAppKitAllowsAutomaticWindowTabbing(_ enabled: Bool) throws {
+        try activeAppKitBackend().setAutomaticWindowTabbing(enabled)
+    }
+
+    public func appKitAllowsAutomaticWindowTabbing() throws -> Bool {
+        try activeAppKitBackend().allowsAutomaticWindowTabbing
+    }
+
+    public func hideAppKitApplication() throws { try activeAppKitBackend().hideApplication() }
+    public func hideOtherAppKitApplications() throws { try activeAppKitBackend().hideOtherApplications() }
+
+    private func activeAppKitBackend() throws -> AppKitEventLoop {
+        guard isActive && !isExiting else { throw MadoError.eventLoopInactive }
+        guard let backend = native as? AppKitEventLoop else { throw MadoError.unsupportedPlatform }
+        return backend
+    }
+    #endif
+
     public func availableMonitors() -> [Monitor] {
         isActive ? native.availableMonitors() : []
     }
@@ -297,6 +340,21 @@ public final class ActiveEventLoop {
             guard !isExiting else { break }
             switch event {
             case .window(let id, let event):
+                #if os(macOS)
+                if case .scaleFactorChanged(let scale) = event, let owner = windows[id]?.native as? AppKitWindow {
+                    guard let proposed = owner.scaleProposal(for: scale) else { continue }
+                    let requested = application.appKitSurfaceSizeForScaleChange(self, windowID: id,
+                        scaleFactor: scale, suggestedSize: proposed)
+                    guard !isExiting, owner.alive else { continue }
+                    let finalSize = owner.finishScaleChange(scale, requested: requested)
+                    guard owner.alive else { continue }
+                    application.windowEvent(self, windowID: id, event: event)
+                    if let finalSize, !isExiting, owner.alive {
+                        application.windowEvent(self, windowID: id, event: .surfaceResized(finalSize))
+                    }
+                    continue
+                }
+                #endif
                 if event == .redrawRequested { pendingRedraws.remove(id) }
                 if event == .destroyed { windows.removeValue(forKey: id) }
                 application.windowEvent(self, windowID: id, event: event)
@@ -328,7 +386,7 @@ public final class EventLoop {
     private static var isRunning = false
     private let native: any NativeEventLoop
     private var hasRun = false
-    #if os(Windows) || os(Linux)
+    #if os(Windows) || os(Linux) || os(macOS)
     private var pumpSession: EventLoopSession?
     private var isPumping = false
     #endif
@@ -343,6 +401,10 @@ public final class EventLoop {
         native = try Win32EventLoop()
         #elseif os(Linux)
         native = try makeLinuxBackend(.automatic)
+        #elseif os(macOS)
+        native = AppKitEventLoop()
+        #elseif os(iOS) || os(visionOS)
+        native = UIKitEventLoop()
         #elseif os(WASI)
         native = WebEventLoop()
         #else
@@ -357,6 +419,13 @@ public final class EventLoop {
     }
     #endif
 
+    #if os(macOS)
+    public init(appKit options: AppKitEventLoopOptions) throws {
+        guard Thread.isMainThread else { throw MadoError.requiresMainThread }
+        native = AppKitEventLoop(options: options)
+    }
+    #endif
+
     #if os(Windows)
     public init(windows options: WindowsEventLoopOptions) throws {
         guard Thread.isMainThread else { throw MadoError.requiresMainThread }
@@ -364,7 +433,7 @@ public final class EventLoop {
     }
     #endif
 
-    #if os(Windows) || os(Linux)
+    #if os(Windows) || os(Linux) || os(macOS)
     deinit {
         guard let session = pumpSession else { return }
         if Thread.isMainThread { MainActor.assumeIsolated { session.finish() } }
@@ -441,6 +510,12 @@ public final class EventLoop {
         if let host = native as? any HostedNativeEventLoop {
             host.attach(session)
             session.stepFromHost(host)
+            #if os(iOS) || os(visionOS)
+            if let uiKit = host as? UIKitEventLoop {
+                defer { session.finish() }
+                try uiKit.runApplication()
+            }
+            #endif
             return
         }
         defer { session.finish() }
@@ -481,7 +556,7 @@ final class EventLoopSession {
         }
     }
 
-    #if os(Windows) || os(Linux)
+    #if os(Windows) || os(Linux) || os(macOS)
     func requestExit() { active.exit() }
 
     func pumpDelay(limitedBy timeout: Duration?) -> Duration? {

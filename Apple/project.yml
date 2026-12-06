@@ -1,0 +1,71 @@
+name: MadoAppleDemos
+options:
+  deploymentTarget:
+    macOS: '13.0'
+    iOS: '16.0'
+    visionOS: '1.0'
+packages:
+  Mado:
+    path: ..
+settings:
+  base:
+    SWIFT_VERSION: '6.0'
+    CODE_SIGNING_ALLOWED: 'NO'
+    GENERATE_INFOPLIST_FILE: 'YES'
+targets:
+  MadoDemoMac:
+    type: application
+    platform: macOS
+    sources:
+      - ../Sources/MadoDemo
+    dependencies:
+      - package: Mado
+        product: Mado
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.adaengine.mado.demo.macos
+  MadoDemoIOS:
+    type: application
+    platform: iOS
+    sources:
+      - ../Sources/MadoDemo
+    dependencies:
+      - package: Mado
+        product: Mado
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.adaengine.mado.demo.ios
+        TARGETED_DEVICE_FAMILY: '1,2'
+        INFOPLIST_KEY_UILaunchScreen_Generation: 'YES'
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: 'YES'
+  MadoDemoVision:
+    type: application
+    platform: visionOS
+    sources:
+      - ../Sources/MadoDemo
+    dependencies:
+      - package: Mado
+        product: Mado
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.adaengine.mado.demo.visionos
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: 'YES'
+  MadoUIKitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - package: Mado
+        product: Mado
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.adaengine.mado.tests.uikit
+schemes:
+  MadoUIKitTests:
+    build:
+      targets:
+        MadoUIKitTests: [test]
+    test:
+      targets:
+        - MadoUIKitTests

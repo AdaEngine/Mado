@@ -40,6 +40,14 @@ public enum NativeWindowHandle {
     case wayland(display: OpaquePointer, surface: OpaquePointer)
     case web(canvasID: UInt32)
     case android(UnsafeMutableRawPointer)
+    #if os(macOS)
+    /// A borrowed AppKit `NSView`, valid while the surface is live.
+    case appKit(UnsafeMutableRawPointer)
+    #endif
+    #if os(iOS) || os(visionOS)
+    /// A borrowed UIKit `UIView`, valid while the surface is live.
+    case uiKit(UnsafeMutableRawPointer)
+    #endif
 }
 
 /// Initial settings for a window or host-managed surface.
@@ -54,6 +62,9 @@ public struct WindowAttributes: Equatable, Sendable {
     public var hasDecorations: Bool
     public var isMaximized: Bool
     public var isFullscreen: Bool
+    #if os(macOS)
+    public var appKit = AppKitWindowOptions()
+    #endif
     #if os(Windows)
     public var windows = WindowsWindowOptions()
     #endif

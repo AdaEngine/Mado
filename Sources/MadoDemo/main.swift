@@ -1,5 +1,8 @@
 import Foundation
 import Mado
+#if os(visionOS)
+import UIKit
+#endif
 #if os(Linux)
 import CWaylandDemo
 #endif
@@ -7,6 +10,9 @@ import CWaylandDemo
 @MainActor
 final class Demo: ApplicationHandler {
     private var window: Window?
+    #if os(visionOS)
+    private weak var surfaceLabel: UILabel?
+    #endif
     #if os(Windows) || os(WASI) || os(Linux)
     private var imeEnabled = false
     #endif
@@ -19,6 +25,24 @@ final class Demo: ApplicationHandler {
                 surfaceSize: .logical(LogicalSize(width: 720, height: 480)),
                 minSurfaceSize: .logical(LogicalSize(width: 320, height: 240))
             ))
+            #if os(visionOS)
+            guard case .uiKit(let handle) = window.nativeHandle else {
+                throw MadoError.operationUnavailable("The visionOS window has no UIKit surface")
+            }
+            let view = Unmanaged<UIView>.fromOpaque(handle).takeUnretainedValue()
+            let label = UILabel()
+            label.text = "Mado · visionOS"
+            label.font = .preferredFont(forTextStyle: .title1)
+            label.numberOfLines = 0
+            label.textAlignment = .center
+            label.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(label)
+            NSLayoutConstraint.activate([
+                label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+                label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            ])
+            surfaceLabel = label
+            #endif
             self.window = window
             window.requestRedraw()
             print("Mado window opened. Resize it or type with the keyboard.")
@@ -35,6 +59,9 @@ final class Demo: ApplicationHandler {
         guard windowID == window?.id else { return }
         switch event {
         case .surfaceResized(let size):
+            #if os(visionOS)
+            surfaceLabel?.text = "Mado · visionOS\n\(size.width) × \(size.height) px"
+            #endif
             print("Surface: \(size.width) × \(size.height) pixels")
         case .textInput(let text):
             print("Text: \(text)")

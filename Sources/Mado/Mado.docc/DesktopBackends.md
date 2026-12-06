@@ -1,6 +1,28 @@
 # Desktop backends
 
-Configure platform-specific windows on Windows, X11, and Wayland.
+Configure platform-specific windows on macOS, Windows, X11, and Wayland.
+
+## macOS (AppKit)
+
+See <doc:AppKitParity> for the reference revision, coverage, and remaining differences.
+
+Use `EventLoop(appKit:)` for activation and menu options and `WindowAttributes.appKit` for title-bar, shadow and tabbing settings. `setAppKitSizeLimits(minimum:maximum:)` updates content constraints on a live window.
+
+Implement `ApplicationHandler.appKitSurfaceSizeForScaleChange` to choose a physical drawable size when AppKit reports the initial scale or a new scale. Return `nil` to keep the suggestion. Mado reports the effective size after applying the request; an active fullscreen mode or transition keeps control of the geometry. The existing scale event remains available to all handlers.
+
+Read geometry in backing pixels with `appKitOuterSize()`, `appKitSurfacePosition()`, and `appKitSafeArea()`. `setAppKitSurfaceResizeIncrements(_:)` applies a grid only during interactive resize. The AppKit window extensions also expose appearance overrides, window level, focus, attention, and tab navigation.
+
+Set `WindowAttributes.appKit.role` to create a popup or dialog owned by a live window in the same event-loop session. Non-modal child positions are relative to the parent content area. AppKit positions modal dialogs as sheets. Closing the parent destroys its owned windows. Use `AppKitPositioner` for anchor/gravity placement with optional flip, slide and resize on each axis. Set `popupGrabsKeyboard` to request key-window status rather than a non-activating panel.
+
+`Window.appKitDisplays()` enumerates display modes, including the current mode when available. Pass a mode to `setAppKitExclusiveFullscreen(_:)` on a visible, non-minimized window outside system fullscreen. Passing `nil` exits exclusive mode. This changes the real display configuration; use `setFullscreen(_:)` if a system fullscreen Space is sufficient.
+
+Use `setAppKitSimpleFullscreen(_:)` to fill the window's screen without switching Spaces or changing the display mode. The menu bar and Dock auto-hide, and the previous window geometry and presentation options are restored on exit, hide, or close. Only one Mado window may own this mode at a time because presentation options are application-wide. Exit the current fullscreen mode before switching. `isAppKitSimpleFullscreen` distinguishes this mode from other fullscreen modes.
+
+Use `setCustomCursor(_:hotspot:)`, `setCursorPosition(_:)`, `setCursorGrab(_:)`, and `setCursorHitTest(_:)` for pointer control. AppKit supports a locked cursor on the key window, not a cursor confined to a rectangle. Pointer capture is released when the window loses focus. `dragWindow()` starts a native window move while the left mouse button is held.
+
+Incoming AppKit drags emit enter, move, leave, and drop events. Call `setAppKitDropFormats(_:)` to accept additional pasteboard types and `resolveAppKitDragAction(_:action:)` to select an offered action for the next update. File URL drops still emit `filesDropped`. Call `startAppKitDrag(_:actions:image:)` while a surface mouse button is held, and handle `appKitOutgoingDragFinished` to distinguish a completed action from cancellation.
+
+`ActiveEventLoop` also exposes `setAppKitClipboardItems(_:)`, `appKitClipboardFormats()`, and `readAppKitClipboardItems(formats:)` for typed clipboard data. These operations use the system pasteboard.
 
 ## Windows
 

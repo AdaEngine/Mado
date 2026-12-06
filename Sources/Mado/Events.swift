@@ -1,4 +1,4 @@
-#if os(Windows) || os(Linux)
+#if os(Windows) || os(Linux) || os(macOS)
 import Foundation
 #endif
 
@@ -208,10 +208,24 @@ public enum WindowEvent: Equatable, Sendable {
     case holdGesture(fingers: UInt32, phase: TouchPhase)
     case panGesture(x: Double, y: Double, phase: TouchPhase)
     case pinchGesture(delta: Double, phase: TouchPhase)
+    #if os(iOS)
+    case doubleTapGesture
+    /// A native selection change, in UTF-8 bytes within the supplied surrounding text.
+    case uiKitTextSelectionChanged(Range<Int>)
+    /// Replace a UTF-8 byte range in the surrounding text supplied by the application.
+    case uiKitTextReplacement(range: Range<Int>, text: String)
+    #endif
     /// Counterclockwise degrees since the previous update.
     case rotationGesture(delta: Double, phase: TouchPhase)
     /// Local paths on desktop platforms, paths to cache copies on Android, and file names on the web.
     case filesDropped([String])
+    #if os(macOS)
+    case appKitDragEntered(AppKitDragUpdate)
+    case appKitDragMoved(AppKitDragUpdate)
+    case appKitDragLeft(UUID)
+    case appKitDragDropped(AppKitDrop)
+    case appKitOutgoingDragFinished(UUID, AppKitDragAction?)
+    #endif
     #if os(Windows)
     case windowsDragEntered(WindowsDragUpdate)
     case windowsDragMoved(WindowsDragUpdate)
@@ -243,6 +257,12 @@ public protocol ApplicationHandler {
     func resumed(_ eventLoop: ActiveEventLoop)
     func suspended(_ eventLoop: ActiveEventLoop)
     func windowEvent(_ eventLoop: ActiveEventLoop, windowID: WindowID, event: WindowEvent)
+    #if os(macOS)
+    /// Choose a physical surface size for AppKit's initial or changed scale. Return nil to keep the suggestion.
+    /// This callback runs before the scale and final resize events. Fullscreen geometry is system-controlled.
+    func appKitSurfaceSizeForScaleChange(_ eventLoop: ActiveEventLoop, windowID: WindowID,
+                                         scaleFactor: Double, suggestedSize: PhysicalSize) -> PhysicalSize?
+    #endif
     func deviceEvent(_ eventLoop: ActiveEventLoop, deviceID: DeviceID, event: DeviceEvent)
     func proxyWakeUp(_ eventLoop: ActiveEventLoop)
     func aboutToWait(_ eventLoop: ActiveEventLoop)
@@ -254,6 +274,10 @@ public extension ApplicationHandler {
     func destroySurfaces(_ eventLoop: ActiveEventLoop) {}
     func resumed(_ eventLoop: ActiveEventLoop) {}
     func suspended(_ eventLoop: ActiveEventLoop) {}
+    #if os(macOS)
+    func appKitSurfaceSizeForScaleChange(_ eventLoop: ActiveEventLoop, windowID: WindowID,
+                                         scaleFactor: Double, suggestedSize: PhysicalSize) -> PhysicalSize? { nil }
+    #endif
     func deviceEvent(_ eventLoop: ActiveEventLoop, deviceID: DeviceID, event: DeviceEvent) {}
     func proxyWakeUp(_ eventLoop: ActiveEventLoop) {}
     func aboutToWait(_ eventLoop: ActiveEventLoop) {}

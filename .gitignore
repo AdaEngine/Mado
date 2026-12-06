@@ -3,3 +3,5 @@
 /Web/MadoDemo.wasm
 /Web/node_modules/
 /Android/.build/
+
+/Apple/MadoAppleDemos.xcodeproj/
