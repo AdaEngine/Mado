@@ -296,6 +296,8 @@ final class X11Window: LinuxWindowControls {
     func handleEvent(_ event: inout XEvent) {
         switch event.type {
         case ConfigureNotify: publishGeometry()
+        case MapNotify: events(.occluded(false))
+        case UnmapNotify: events(.occluded(true))
         case Expose where event.xexpose.count == 0: requestRedraw()
         case ClientMessage where event.xclient.message_type == atom("WM_PROTOCOLS"):
             if mado_first_client_data(event.xclient) == Int(atom("WM_DELETE_WINDOW")) { requestClose() }
@@ -520,6 +522,7 @@ final class X11Window: LinuxWindowControls {
         if key.state & UInt32(ControlMask) != 0 { nextModifiers.insert(.control) }
         if key.state & UInt32(Mod1Mask) != 0 { nextModifiers.insert(.alt) }
         if key.state & UInt32(Mod4Mask) != 0 { nextModifiers.insert(.system) }
+        if key.state & UInt32(LockMask) != 0 { nextModifiers.insert(.capsLock) }
         let modifier: Modifiers? = switch base {
         case UInt(XK_Shift_L), UInt(XK_Shift_R): .shift
         case UInt(XK_Control_L), UInt(XK_Control_R): .control
@@ -548,7 +551,9 @@ final class X11Window: LinuxWindowControls {
                                             scanCode: key.keycode, evdev: evdev, pressed: pressed, repeated: repeatKey,
                                             modifiers: modifiers, modifierKeys: modifierKeys, text: text, allText: allText,
                                             synthetic: key.send_event != 0)))
-        if let text {
+        if pressed && symbol == UInt(XK_BackSpace) && allText == "\u{8}" {
+            events(.textInput("\u{8}"))
+        } else if let text {
             events(imeEnabled ? .ime(.commit(text)) : .textInput(text))
         }
     }

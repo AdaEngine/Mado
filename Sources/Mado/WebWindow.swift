@@ -6,7 +6,7 @@ final class WebWindow: NativeWindow {
     private enum Command: Int32 {
         case visible = 1, resizable, decorations, maximize, minimize, fullscreen, cursor, move, resize, redraw, destroy
         case minimum, maximum
-        case imeEnabled, imeCursorArea
+        case imeEnabled, imeCursorArea, pointerLock
     }
 
     let id: UInt32
@@ -113,6 +113,7 @@ final class WebWindow: NativeWindow {
 
     func requestSurfaceSize(_ size: SurfaceSize) { setLimit(.resize, size: size) }
     func requestRedraw() { command(.redraw) }
+    func setPointerLocked(_ locked: Bool) { command(.pointerLock, locked ? 1 : 0) }
     func requestClose() { if isAlive { emit(.closeRequested) } }
     func filesDropped(_ names: [String]) { if isAlive { emit(.filesDropped(names)) } }
 
@@ -180,6 +181,10 @@ final class WebWindow: NativeWindow {
             }
             emit(.touch(TouchEvent(id: UInt64(UInt32(bitPattern: c)), phase: phase, position: point, pressure: x)))
         case 12: isFullscreen = a != 0
+        case 13: emit(.pointerLockChanged(a != 0))
+        case 14: emit(.relativePointerMotion(x: x, y: y))
+        case 15: emit(.webCanvasDetached)
+        case 16: emit(.occluded(a != 0))
         default: break
         }
     }
@@ -206,6 +211,13 @@ final class WebWindow: NativeWindow {
 
     private func updateModifiers(_ next: Modifiers) {
         if next != modifiers { modifiers = next; emit(.modifiersChanged(next)) }
+    }
+}
+
+public extension Window {
+    /// Requests browser pointer lock. Observe `pointerLockChanged` to learn the result.
+    func setWebPointerLocked(_ locked: Bool) {
+        (native as? WebWindow)?.setPointerLocked(locked)
     }
 }
 #endif

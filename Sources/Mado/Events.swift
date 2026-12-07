@@ -30,6 +30,7 @@ public struct Modifiers: OptionSet, Sendable {
     public static let control = Modifiers(rawValue: 1 << 1)
     public static let alt = Modifiers(rawValue: 1 << 2)
     public static let system = Modifiers(rawValue: 1 << 3)
+    public static let capsLock = Modifiers(rawValue: 1 << 4)
 }
 
 public enum KeyLocation: Equatable, Sendable { case standard, left, right, numpad }
@@ -203,6 +204,17 @@ public enum WindowEvent: Equatable, Sendable {
     case pointerEntered(PhysicalPosition)
     case pointerMoved(PhysicalPosition)
     case pointerLeft
+    #if os(Windows)
+    /// The system ended mouse capture while a button was held.
+    case pointerCaptureLost
+    #endif
+    case pointerLockChanged(Bool)
+    /// Movement in physical units while the browser cursor is locked.
+    case relativePointerMotion(x: Double, y: Double)
+    #if os(WASI)
+    /// The host removed the canvas. Its owner can retire presentation before destroying the window.
+    case webCanvasDetached
+    #endif
     case pointerButton(button: MouseButton, state: ElementState, position: PhysicalPosition)
     case mouseWheel(MouseScrollDelta, position: PhysicalPosition)
     case holdGesture(fingers: UInt32, phase: TouchPhase)

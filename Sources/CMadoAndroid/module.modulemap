@@ -1,4 +1,4 @@
-module CAndroid [system] {
+module CMadoAndroid [system] {
     header "shim.h"
     link "android"
     link "log"

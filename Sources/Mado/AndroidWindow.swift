@@ -1,5 +1,5 @@
 #if os(Android)
-import CAndroid
+import CMadoAndroid
 
 @MainActor
 final class AndroidWindow: NativeWindow {
@@ -154,13 +154,18 @@ final class AndroidWindow: NativeWindow {
         if Int(state) & AMETA_CTRL_ON != 0 { nextModifiers.insert(.control) }
         if Int(state) & AMETA_ALT_ON != 0 { nextModifiers.insert(.alt) }
         if Int(state) & AMETA_META_ON != 0 { nextModifiers.insert(.system) }
+        if Int(state) & AMETA_CAPS_LOCK_ON != 0 { nextModifiers.insert(.capsLock) }
         updateModifiers(nextModifiers)
         let pressed = action == AKEY_EVENT_ACTION_DOWN
+        let scanCode = UInt32(clamping: AKeyEvent_getScanCode(input))
         emit(.keyboardInput(KeyEvent(nativeKeyCode: UInt32(clamping: key),
-                                     scanCode: UInt32(clamping: AKeyEvent_getScanCode(input)),
+                                     scanCode: scanCode,
                                      state: pressed ? .pressed : .released,
-                                     isRepeat: pressed && AKeyEvent_getRepeatCount(input) > 0, modifiers: modifiers)))
-        if pressed, let owner {
+                                     isRepeat: pressed && AKeyEvent_getRepeatCount(input) > 0,
+                                     modifiers: modifiers, code: evdevKeyCode(scanCode))))
+        if pressed && key == AKEYCODE_DEL {
+            emit(.textInput("\u{8}"))
+        } else if pressed, let owner {
             let value = mado_android_key_character(owner.activity, AInputEvent_getDeviceId(input), key, state)
             if value >= 32, let scalar = Unicode.Scalar(UInt32(value)), scalar.properties.generalCategory != .control {
                 emit(.textInput(String(scalar)))
