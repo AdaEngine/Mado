@@ -546,6 +546,7 @@ final class Win32Window {
         if GetKeyState(VK_CONTROL) < 0 { state.insert(.control) }
         if GetKeyState(VK_MENU) < 0 { state.insert(.alt) }
         if GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0 { state.insert(.system) }
+        if GetKeyState(VK_CAPITAL) & 1 != 0 { state.insert(.capsLock) }
         return state
     }
 

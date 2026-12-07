@@ -154,6 +154,7 @@ final class AndroidWindow: NativeWindow {
         if Int(state) & AMETA_CTRL_ON != 0 { nextModifiers.insert(.control) }
         if Int(state) & AMETA_ALT_ON != 0 { nextModifiers.insert(.alt) }
         if Int(state) & AMETA_META_ON != 0 { nextModifiers.insert(.system) }
+        if Int(state) & AMETA_CAPS_LOCK_ON != 0 { nextModifiers.insert(.capsLock) }
         updateModifiers(nextModifiers)
         let pressed = action == AKEY_EVENT_ACTION_DOWN
         let scanCode = UInt32(clamping: AKeyEvent_getScanCode(input))

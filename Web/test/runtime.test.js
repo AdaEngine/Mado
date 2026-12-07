@@ -112,6 +112,27 @@ test("native paste delivers text once from the active editor", t => {
   assert.deepEqual(commits, [[7, 0, "Пример 🐈"]]);
 });
 
+test("physical key input preserves the Caps Lock modifier", t => {
+  installDOM(t);
+  const host = createMadoHost({ mount: new Element() });
+  const modifiers = [];
+  host.bind({ exports: {
+    memory: new WebAssembly.Memory({ initial: 1 }),
+    mado_event() {},
+    mado_alloc: () => 1,
+    mado_free() {},
+    mado_key: (_id, _code, _flags, mods) => modifiers.push(mods),
+  } });
+  host.imports.create(7, 240, 160, 1, 0, 0);
+  for (const locked of [true, false]) {
+    const key = new Event("keydown");
+    Object.assign(key, { key: locked ? "A" : "a", code: "KeyA", keyCode: 65,
+      getModifierState: modifier => modifier === "CapsLock" && locked });
+    host.canvas(7).dispatchEvent(key);
+  }
+  assert.deepEqual(modifiers, [16, 0]);
+});
+
 test("removing a mounted canvas reports detachment once and cancels redraws", t => {
   const { mutations, frames } = installDOM(t);
   const host = createMadoHost({ mount: new Element() });
@@ -129,4 +150,30 @@ test("removing a mounted canvas reports detachment once and cancels redraws", t 
   callback();
   assert.deepEqual(events, [[7, 1], [7, 15]]);
   assert.equal(frames.size, 0);
+});
+
+test("a root can remount the same canvas after a suspended frame", t => {
+  const { mutations } = installDOM(t);
+  let mount = new Element();
+  const host = createMadoHost({ mount: () => mount });
+  const occlusions = [];
+  host.bind({ exports: {
+    mado_event: (_id, kind, value) => { if (kind === 16) occlusions.push(value); },
+    mado_step() {},
+  } });
+  host.imports.create(7, 240, 160, 1, 0, 0);
+  const canvas = host.canvas(7);
+  const frame = canvas.parentNode;
+  canvas.isConnected = false;
+  mount = undefined;
+  mutations[0]();
+  mutations[0]();
+  assert.deepEqual(occlusions, [1]);
+
+  mount = new Element();
+  mount.isConnected = true;
+  mutations[0]();
+  assert.equal(mount.children[0], frame);
+  assert.equal(host.canvas(7), canvas);
+  assert.deepEqual(occlusions, [1, 0]);
 });

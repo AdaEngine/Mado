@@ -30,6 +30,7 @@ public struct Modifiers: OptionSet, Sendable {
     public static let control = Modifiers(rawValue: 1 << 1)
     public static let alt = Modifiers(rawValue: 1 << 2)
     public static let system = Modifiers(rawValue: 1 << 3)
+    public static let capsLock = Modifiers(rawValue: 1 << 4)
 }
 
 public enum KeyLocation: Equatable, Sendable { case standard, left, right, numpad }

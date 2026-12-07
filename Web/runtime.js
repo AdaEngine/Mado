@@ -96,7 +96,7 @@ export function createMadoHost({ mount, fillMount = false, stderr = console.erro
     container.append(frame);
 
     const resize = () => {
-      if (frame.hidden || state.detached) return;
+      if (frame.hidden || state.detached || state.mountSuspended) return;
       const bounds = canvas.getBoundingClientRect();
       const ratio = devicePixelRatio || 1;
       const width = Math.round(bounds.width * ratio);
@@ -107,25 +107,39 @@ export function createMadoHost({ mount, fillMount = false, stderr = console.erro
       state.requestRedraw();
     };
     state.requestRedraw = () => {
-      if (frame.hidden || state.detached) return;
+      if (frame.hidden || state.detached || state.mountSuspended) return;
       pendingRedraws.add(id);
       schedule(0);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     const mountObserver = new MutationObserver(() => {
-      if (canvas.isConnected || state.detached) return;
-      const replacement = resolveMount();
-      if (canvas.parentNode === frame && replacement?.isConnected && replacement !== container &&
-          (replacement !== document.body || container === document.body)) {
-        container = replacement;
-        container.append(frame);
-        resize();
-      } else {
+      if (state.detached) return;
+      if (canvas.parentNode !== frame || frame.parentNode !== container) {
         state.detached = true;
         pendingRedraws.delete(id);
         event(id, 15);
+        return;
       }
+      if (canvas.isConnected && !state.mountSuspended) return;
+      if (!canvas.isConnected) {
+        const replacement = resolveMount();
+        if (replacement?.isConnected && replacement !== container &&
+            (replacement !== document.body || container === document.body)) {
+          container = replacement;
+          container.append(frame);
+        } else if (!state.mountSuspended) {
+          state.mountSuspended = true;
+          pendingRedraws.delete(id);
+          event(id, 16, 1);
+          return;
+        } else return;
+      }
+      if (state.mountSuspended) {
+        state.mountSuspended = false;
+        event(id, 16);
+      }
+      resize();
     });
     mountObserver.observe(document, { childList: true, subtree: true });
     const listeners = new AbortController();
@@ -197,7 +211,8 @@ export function createMadoHost({ mount, fillMount = false, stderr = console.erro
     on(frame, "focusout", input => { if (!frame.contains(input.relatedTarget)) event(id, 3); });
     const key = (pressed, fromEditor = false) => input => {
       const flags = Number(pressed) | (Number(input.repeat) << 1);
-      const mods = Number(input.shiftKey) | (Number(input.ctrlKey) << 1) | (Number(input.altKey) << 2) | (Number(input.metaKey) << 3);
+      const mods = Number(input.shiftKey) | (Number(input.ctrlKey) << 1) | (Number(input.altKey) << 2) |
+        (Number(input.metaKey) << 3) | (Number(input.getModifierState("CapsLock")) << 4);
       let text = "";
       if (!fromEditor && pressed && !input.isComposing && !input.metaKey && (!input.ctrlKey || input.getModifierState("AltGraph"))) {
         if (input.key === "Backspace") text = "\b";
@@ -236,7 +251,7 @@ export function createMadoHost({ mount, fillMount = false, stderr = console.erro
     });
     on(editor, "beforeinput", input => {
       if (!state.imeEnabled || composing || input.isComposing) return;
-      if (input.inputType === "deleteContentBackward") {
+      if (["deleteContentBackward", "deleteWordBackward", "deleteSoftLineBackward", "deleteHardLineBackward"].includes(input.inputType)) {
         textEvent(0, "\b");
         if (input.cancelable) input.preventDefault();
         return;

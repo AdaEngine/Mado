@@ -184,6 +184,7 @@ final class WebWindow: NativeWindow {
         case 13: emit(.pointerLockChanged(a != 0))
         case 14: emit(.relativePointerMotion(x: x, y: y))
         case 15: emit(.webCanvasDetached)
+        case 16: emit(.occluded(a != 0))
         default: break
         }
     }
