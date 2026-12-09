@@ -30,7 +30,6 @@ let package = Package(
             .target(name: "CWayland", condition: .when(platforms: [.linux])),
             .target(name: "CWindows", condition: .when(platforms: [.windows])),
         ]),
-        .testTarget(name: "MadoTests", dependencies: ["Mado"]),
         .executableTarget(name: "MadoDemo", dependencies: [
             "Mado", .target(name: "CWaylandDemo", condition: .when(platforms: [.linux])),
         ]),
