@@ -75,8 +75,9 @@ private let x11IMEDraw: XIMProc = { _, client, data in
     let text: [Unicode.Scalar]?
     if let value = draw.text?.pointee {
         if value.encoding_is_wchar != 0, let chars = value.string.wide_char {
+            // Glibc's wchar_t is signed on some Linux targets and unsigned on others.
             text = UnsafeBufferPointer(start: chars, count: Int(value.length)).map {
-                Unicode.Scalar(UInt32(bitPattern: $0)) ?? "\u{fffd}"
+                Unicode.Scalar(UInt32(truncatingIfNeeded: $0)) ?? "\u{fffd}"
             }
         } else if value.encoding_is_wchar == 0, let chars = value.string.multi_byte {
             text = Array(String(cString: chars).unicodeScalars)
